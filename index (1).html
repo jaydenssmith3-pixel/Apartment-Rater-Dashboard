@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Apt Tracker">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffffff">
+<title>Apt Tracker — Midtown ATL</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f7f7f5;
+    --bg3: #eeeeec;
+    --bg4: #e0e0de;
+    --border: rgba(0,0,0,0.08);
+    --border2: rgba(0,0,0,0.13);
+    --text: #111111;
+    --text2: #666666;
+    --text3: #aaaaaa;
+    --accent: #16a34a;
+    --accent-dim: rgba(22,163,74,0.10);
+    --amber: #b45309;
+    --amber-dim: rgba(180,83,9,0.10);
+    --red: #dc2626;
+    --red-dim: rgba(220,38,38,0.10);
+    --blue: #1d4ed8;
+    --blue-dim: rgba(29,78,216,0.10);
+    --radius: 14px;
+    --radius-sm: 8px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, 'SF Pro Text', BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* Install banner */
+  #install-banner {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border2);
+    padding: calc(var(--safe-top) + 12px) 16px 12px;
+    z-index: 200;
+    display: none;
+    align-items: center;
+    gap: 10px;
+  }
+  #install-banner.show { display: flex; }
+  #install-banner .icon { font-size: 28px; }
+  #install-banner .info { flex: 1; }
+  #install-banner .info h3 { font-size: 14px; font-weight: 600; color: var(--text); }
+  #install-banner .info p { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  #install-banner .dismiss { font-size: 20px; color: var(--text3); background: none; border: none; padding: 4px; cursor: pointer; }
+
+  /* Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: calc(var(--safe-top) + 14px) 16px 14px;
+  }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; }
+  header p { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .header-row { display: flex; align-items: flex-start; justify-content: space-between; }
+  .add-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 50%;
+    width: 36px; height: 36px;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 300;
+    flex-shrink: 0;
+    margin-top: -2px;
+  }
+
+  /* Summary pills */
+  .stats-row {
+    display: flex;
+    gap: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .stats-row::-webkit-scrollbar { display: none; }
+  .stat-pill {
+    flex-shrink: 0;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    padding: 8px 14px;
+    text-align: center;
+    min-width: 80px;
+  }
+  .stat-pill .sv { font-size: 18px; font-weight: 700; color: var(--text); }
+  .stat-pill .sl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+  .stat-pill.green .sv { color: var(--accent); }
+  .stat-pill.amber .sv { color: var(--amber); }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    padding: 0 16px;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text3);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Main content */
+  main { padding: 0 0 calc(var(--safe-bot) + 80px); }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* Sort bar */
+  .sort-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sort-bar::-webkit-scrollbar { display: none; }
+  .sort-chip {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .sort-chip.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  /* Apartment cards */
+  .apt-list { display: flex; flex-direction: column; gap: 1px; }
+
+  .apt-card {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 16px;
+    cursor: pointer;
+    transition: background 0.12s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .apt-card:active { background: var(--bg3); }
+  .apt-card.toured { border-left: 3px solid var(--accent); }
+
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .card-name { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+  .card-addr { font-size: 12px; color: var(--text2); margin-top: 3px; }
+  .card-highlight { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+  .score-circle {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    flex-shrink: 0;
+    border: 2px solid var(--border);
+  }
+  .score-circle .sn { font-size: 15px; font-weight: 700; }
+  .score-circle .sr { font-size: 9px; color: var(--text3); margin-top: 1px; }
+  .sc-none { border-color: var(--border); }
+  .sc-none .sn { color: var(--text3); }
+  .sc-low { border-color: var(--red); background: var(--red-dim); }
+  .sc-low .sn { color: var(--red); }
+  .sc-mid { border-color: var(--amber); background: var(--amber-dim); }
+  .sc-mid .sn { color: var(--amber); }
+  .sc-high { border-color: var(--accent); background: var(--accent-dim); }
+  .sc-high .sn { color: var(--accent); }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .tag {
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: var(--bg3);
+    color: var(--text3);
+    border: 1px solid var(--border);
+  }
+  .tag.g { background: var(--accent-dim); color: var(--accent); border-color: rgba(74,222,128,0.2); }
+  .tag.b { background: var(--blue-dim); color: var(--blue); border-color: rgba(96,165,250,0.2); }
+  .tag.a { background: var(--amber-dim); color: var(--amber); border-color: rgba(251,191,36,0.2); }
+
+  .mini-ratings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .mini-r { }
+  .mini-r .ml { font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px; }
+  .mini-r .mbar { height: 3px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+  .mini-r .mfill { height: 3px; border-radius: 2px; }
+
+  .card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .card-price { font-size: 13px; color: var(--text2); }
+  .card-btns { display: flex; gap: 6px; }
+  .cbtn {
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .cbtn.rate { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .cbtn:active { opacity: 0.7; }
+
+  /* Compare view */
+  .compare-list { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .cmp-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+  .cmp-name { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+  .cmp-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .cmp-row:last-child { border-bottom: none; }
+  .cmp-l { font-size: 12px; color: var(--text2); }
+  .cmp-v { font-size: 12px; font-weight: 500; }
+  .stars-sm { color: var(--amber); font-size: 12px; }
+
+  /* Checklist */
+  .checklist-wrap { padding: 16px; }
+  .progress-outer { height: 4px; background: var(--bg3); border-radius: 2px; margin-bottom: 16px; overflow: hidden; }
+  .progress-inner { height: 4px; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+  .cl-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    -webkit-user-select: none;
+  }
+  .cl-item:last-child { border-bottom: none; }
+  .cl-check {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    transition: all 0.15s;
+  }
+  .cl-check.done { background: var(--accent); border-color: var(--accent); }
+  .cl-check.done::after { content: '✓'; font-size: 12px; color: #000; font-weight: 700; }
+  .cl-text { font-size: 14px; line-height: 1.4; }
+  .cl-text.done { color: var(--text3); text-decoration: line-through; }
+  .cl-prog { font-size: 12px; color: var(--text2); margin-bottom: 8px; }
+
+  /* Notes */
+  .notes-wrap { padding: 16px; }
+  .notes-wrap textarea {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    font-size: 14px;
+    color: var(--text);
+    font-family: inherit;
+    resize: none;
+    min-height: 120px;
+    line-height: 1.5;
+  }
+  .notes-wrap textarea::placeholder { color: var(--text3); }
+  .notes-section-title { font-size: 12px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.6px; margin: 20px 0 10px; }
+  .note-apt-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-bottom: 8px;
+  }
+  .note-apt-name { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .note-apt-text { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+  /* Bottom sheet / drawer for rating */
+  .sheet-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 300;
+    opacity: 0;
+    transition: opacity 0.25s;
+    display: none;
+  }
+  .sheet-overlay.open { display: block; opacity: 1; }
+
+  .sheet {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--bg);
+    border-radius: 20px 20px 0 0;
+    border-top: 1px solid var(--border2);
+    z-index: 301;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 92dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(var(--safe-bot) + 20px);
+  }
+  .sheet.open { transform: translateY(0); }
+
+  .sheet-handle {
+    width: 36px; height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    margin: 12px auto 16px;
+  }
+  .sheet-title { font-size: 17px; font-weight: 700; padding: 0 16px 16px; border-bottom: 1px solid var(--border); }
+
+  .sheet-body { padding: 16px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .field input, .field textarea, .field select {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 11px 12px;
+    font-size: 15px;
+    color: var(--text);
+    font-family: inherit;
+    -webkit-appearance: none;
+  }
+  .field textarea { resize: none; min-height: 80px; line-height: 1.4; }
+  .field input:focus, .field textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* Star rating */
+  .star-group { margin-bottom: 16px; }
+  .star-group-label { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .star-ratings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .star-item { background: var(--bg3); border-radius: var(--radius-sm); padding: 10px 12px; }
+  .star-item-label { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .stars-input { display: flex; gap: 4px; }
+  .s {
+    font-size: 22px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px;
+    color: var(--bg4);
+    transition: transform 0.1s;
+  }
+  .s.on { color: var(--amber); }
+  .s:active { transform: scale(1.2); }
+
+  /* Toggle */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .toggle-label { font-size: 15px; color: var(--text); }
+  .toggle { position: relative; width: 50px; height: 28px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--bg4);
+    border-radius: 14px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle input:checked + .toggle-track { background: var(--accent); }
+  .toggle-thumb {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 22px; height: 22px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    pointer-events: none;
+  }
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(22px); }
+
+  /* Sheet footer */
+  .sheet-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+  }
+  .save-btn {
+    flex: 1;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .save-btn:active { opacity: 0.8; }
+  .cancel-btn {
+    background: var(--bg3);
+    color: var(--text2);
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 14px 20px;
+    font-size: 15px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .delete-btn {
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(248,113,113,0.2);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    font-size: 15px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .empty { text-align: center; padding: 40px 16px; color: var(--text3); font-size: 14px; }
+
+  /* Rank badge */
+  .rank { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; background: var(--bg4); color: var(--text3); margin-left: 6px; }
+
+  /* Install instructions */
+  .install-card {
+    margin: 16px;
+    background: var(--bg2);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: none;
+  }
+  .install-card.show { display: block; }
+  .install-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; color: var(--accent); }
+  .install-card p { font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 6px; }
+  .install-card .step { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+  .install-card .step .num { width: 20px; height: 20px; background: var(--accent); color: #000; border-radius: 50%; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .install-card .step p { margin: 0; }
+  .dismiss-install { margin-top: 12px; background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-radius: var(--radius-sm); padding: 8px 16px; font-size: 13px; cursor: pointer; font-family: inherit; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div>
+      <h1>Apt Tracker</h1>
+      <p>Midtown ATL &middot; 1BR &middot; Move Oct 2026</p>
+    </div>
+    <button class="add-btn" onclick="openSheet(null)">+</button>
+  </div>
+</header>
+
+<div class="stats-row" id="statsRow"></div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('list',this)">Rankings</button>
+  <button class="tab" onclick="switchTab('compare',this)">Compare</button>
+  <button class="tab" onclick="switchTab('checklist',this)">Checklist</button>
+  <button class="tab" onclick="switchTab('notes',this)">Notes</button>
+  <button class="tab" onclick="switchTab('install',this)">+ Home screen</button>
+</div>
+
+<main>
+  <div id="view-list" class="view active">
+    <div class="sort-bar" id="sortBar">
+      <button class="sort-chip active" onclick="setSort('score',this)">Score</button>
+      <button class="sort-chip" onclick="setSort('walkability',this)">Walkability</button>
+      <button class="sort-chip" onclick="setSort('amenities',this)">Amenities</button>
+      <button class="sort-chip" onclick="setSort('value',this)">Value</button>
+      <button class="sort-chip" onclick="setSort('vibe',this)">Vibe</button>
+      <button class="sort-chip" onclick="setSort('management',this)">Management</button>
+      <button class="sort-chip" onclick="setSort('name',this)">A–Z</button>
+    </div>
+    <div class="apt-list" id="aptList"></div>
+  </div>
+
+  <div id="view-compare" class="view">
+    <div class="compare-list" id="compareList"></div>
+  </div>
+
+  <div id="view-checklist" class="view">
+    <div class="checklist-wrap">
+      <div class="cl-prog" id="clProg"></div>
+      <div class="progress-outer"><div class="progress-inner" id="progressInner"></div></div>
+      <div id="checklistEl"></div>
+    </div>
+  </div>
+
+  <div id="view-notes" class="view">
+    <div class="notes-wrap">
+      <div class="field">
+        <label>General search notes</label>
+        <textarea id="globalNotes" rows="5" placeholder="Deal-breakers, priorities, budget thoughts..." oninput="saveNotes()"></textarea>
+      </div>
+      <div class="notes-section-title">Per-apartment notes</div>
+      <div id="aptNotesEl"></div>
+    </div>
+  </div>
+
+  <div id="view-install" class="view">
+    <div class="install-card show">
+      <h3>Add to iPhone home screen</h3>
+      <p>Turn this into a full app on your phone — no App Store needed.</p>
+      <div class="step"><div class="num">1</div><p>Tap the <strong>Share button</strong> (box with arrow up) in Safari's toolbar at the bottom of the screen.</p></div>
+      <div class="step"><div class="num">2</div><p>Scroll down in the share sheet and tap <strong>"Add to Home Screen"</strong>.</p></div>
+      <div class="step"><div class="num">3</div><p>Name it <strong>"Apt Tracker"</strong> and tap <strong>Add</strong> in the top right.</p></div>
+      <div class="step"><div class="num">4</div><p>The app icon will appear on your home screen. Open it — it runs fullscreen like a native app.</p></div>
+      <p style="margin-top:10px;font-size:12px;color:var(--text3);">All your data saves locally on your phone. Works offline during tours.</p>
+    </div>
+  </div>
+</main>
+
+<!-- Bottom sheet -->
+<div class="sheet-overlay" id="sheetOverlay" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-title" id="sheetTitle">Add apartment</div>
+  <div class="sheet-body" id="sheetBody"></div>
+  <div class="sheet-footer" id="sheetFooter"></div>
+</div>
+
+<script>
+const CATS = ['amenities','walkability','value','vibe','management','safety'];
+const CAT_LABELS = {amenities:'Amenities',walkability:'Walkability',value:'Value for $',vibe:'Vibe / feel',management:'Management',safety:'Safety'};
+
+const CL_ITEMS = [
+  'Ask about Flex rent app integration',
+  'Confirm 1BR pricing + move-in dates',
+  'Check balcony included or upgrade cost',
+  'Tour pool and gym in person',
+  'Check cleanliness of gym/pool area',
+  'Ask about parking cost ($50+/mo)',
+  'Ask about move-in specials / free rent',
+  'Test cell signal and ask about wifi',
+  'Turn faucets on — check water pressure',
+  'Test A/C and heating',
+  'Check hallways and common areas',
+  'Ask about noise / neighbor complaints',
+  'Ask about guest overnight policy',
+  'Ask about lease length options',
+  'Walk neighborhood after the tour',
+];
+
+const DEFAULT = [
+  {id:1,name:'77 12th',address:'77 12th St NE',url:'https://www.7712th.com',phone:'470-684-5252',price:1500,highlight:'Most budget-friendly per reviews',tags:['Pool','Gym','Balcony'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:2,name:'Tens on West',address:'1010 W Peachtree St NW',url:'https://www.tensonwest.com',phone:'833-773-1254',price:1500,highlight:'Resort pool, 10ft ceilings, movie room',tags:['Pool','Gym','Balcony'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:3,name:'Vireo',address:'195 13th St NE',url:'https://www.vireoatlanta.com',phone:'615-933-4284',price:1500,highlight:'Closest to current address',tags:['Rooftop pool','Gym'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:4,name:'Lilli Midtown',address:'693 Peachtree St NE',url:'https://lillimidtown.com',phone:'404-948-6693',price:1500,highlight:'7 units/floor — very private',tags:['Pool','Gym'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:5,name:'Atlantic House',address:'1163 W Peachtree St NE',url:'http://atlantichousemidtown.com',phone:'833-515-3212',price:1500,highlight:'Balcony views highlighted in reviews',tags:['Pool','Gym','Balcony'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:6,name:'Novel Midtown',address:'1140 Spring St NW',url:'https://novelmidtownatl.com',phone:'404-476-7807',price:1500,highlight:'Greystar — Flex rent likely compatible',tags:['Pool','Gym','Balcony','Greystar'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:7,name:'Ascent Midtown',address:'1400 W Peachtree St NW',url:'https://www.liveascentmidtown.com',phone:'404-574-2681',price:1500,highlight:'Greystar, 3yr residents love it',tags:['Pool','Gym','Balcony','Greystar'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:8,name:'Mira at Midtown Union',address:'1301 Spring St NW',url:'https://miramidtownunion.com',phone:'470-236-5775',price:1550,highlight:'Highest rated (4.8 stars)',tags:['Pool','Gym','Balcony'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+  {id:9,name:'Emmi Midtown',address:'1405 Spring St NW',url:'https://www.emmimidtown.com',phone:'678-883-1224',price:1550,highlight:'4.8 stars, near Piedmont Park & Beltline',tags:['Pool','Gym','Balcony'],amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0,toured:false,notes:''},
+];
+
+let apts = JSON.parse(localStorage.getItem('apts_v2') || 'null') || JSON.parse(JSON.stringify(DEFAULT));
+let checks = JSON.parse(localStorage.getItem('checks_v2') || 'null') || CL_ITEMS.map(()=>false);
+let globalNotes = localStorage.getItem('gnotes_v2') || '';
+let sortMode = 'score';
+let editId = null;
+
+function save() {
+  localStorage.setItem('apts_v2', JSON.stringify(apts));
+  localStorage.setItem('checks_v2', JSON.stringify(checks));
+}
+
+function saveNotes() {
+  localStorage.setItem('gnotes_v2', document.getElementById('globalNotes').value);
+}
+
+function calcScore(a) {
+  const vals = CATS.map(c=>a[c]).filter(v=>v>0);
+  if(!vals.length) return 0;
+  return Math.round(vals.reduce((s,v)=>s+v,0)/vals.length*20);
+}
+
+function scoreClass(s) {
+  if(!s) return 'sc-none';
+  if(s<40) return 'sc-low';
+  if(s<65) return 'sc-mid';
+  return 'sc-high';
+}
+
+function barColor(v) {
+  if(!v) return 'var(--bg4)';
+  if(v>=4) return 'var(--accent)';
+  if(v>=3) return 'var(--amber)';
+  return 'var(--red)';
+}
+
+function setSort(mode, el) {
+  sortMode = mode;
+  document.querySelectorAll('.sort-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+}
+
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('view-'+id).classList.add('active');
+  if(id==='notes') renderNotes();
+  if(id==='compare') renderCompare();
+}
+
+function renderStats() {
+  const toured = apts.filter(a=>a.toured).length;
+  const rated = apts.filter(a=>calcScore(a)>0).length;
+  const top = [...apts].sort((a,b)=>calcScore(b)-calcScore(a))[0];
+  const days = Math.round((new Date('2026-08-23')-new Date())/(86400000));
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-pill"><div class="sv">${apts.length}</div><div class="sl">Total</div></div>
+    <div class="stat-pill green"><div class="sv">${toured}</div><div class="sl">Toured</div></div>
+    <div class="stat-pill amber"><div class="sv">${rated}</div><div class="sl">Rated</div></div>
+    <div class="stat-pill"><div class="sv" style="font-size:12px;line-height:1.2;">${top&&calcScore(top)>0?top.name:'TBD'}</div><div class="sl">Top pick</div></div>
+    <div class="stat-pill"><div class="sv" style="color:${days<60?'var(--amber)':'var(--text)'}">${days}</div><div class="sl">Days left</div></div>
+  `;
+}
+
+function renderList() {
+  let list = [...apts];
+  const ranked = [...apts].sort((a,b)=>calcScore(b)-calcScore(a));
+  if(sortMode==='score') list.sort((a,b)=>calcScore(b)-calcScore(a));
+  else if(sortMode==='name') list.sort((a,b)=>a.name.localeCompare(b.name));
+  else list.sort((a,b)=>(b[sortMode]||0)-(a[sortMode]||0));
+
+  document.getElementById('aptList').innerHTML = list.map(a=>{
+    const s = calcScore(a);
+    const rank = ranked.indexOf(a)+1;
+    const tagHtml = a.tags.map(t=>`<span class="tag ${['Pool','Gym','Balcony','Rooftop pool'].some(x=>t.includes(x))?'g':t==='Greystar'?'b':''}">${t}</span>`).join('');
+    const bars = CATS.map(c=>`
+      <div class="mini-r">
+        <div class="ml">${CAT_LABELS[c].split(' ')[0].slice(0,5)}</div>
+        <div class="mbar"><div class="mfill" style="width:${a[c]*20}%;background:${barColor(a[c])}"></div></div>
+      </div>`).join('');
+    return `<div class="apt-card${a.toured?' toured':''}" onclick="openSheet(${a.id})">
+      <div class="card-top">
+        <div>
+          <div class="card-name">${a.name}${s>0?`<span class="rank">#${rank}</span>`:''}</div>
+          <div class="card-addr">${a.address}</div>
+          ${a.highlight?`<div class="card-highlight">${a.highlight}</div>`:''}
+        </div>
+        <div class="score-circle ${scoreClass(s)}">
+          <div class="sn">${s||'?'}</div>
+          ${s?'<div class="sr">score</div>':''}
+        </div>
+      </div>
+      <div class="tag-row">${tagHtml}${a.toured?'<span class="tag b">Toured</span>':''}</div>
+      <div class="mini-ratings">${bars}</div>
+      <div class="card-footer">
+        <div class="card-price">$${a.price}/mo &middot; ${a.phone}</div>
+        <div class="card-btns">
+          <button class="cbtn" onclick="event.stopPropagation();window.open('${a.url}','_blank')">Site</button>
+          <button class="cbtn rate" onclick="event.stopPropagation();openSheet(${a.id})">Rate</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderCompare() {
+  const sorted = [...apts].filter(a=>calcScore(a)>0).sort((a,b)=>calcScore(b)-calcScore(a));
+  const list = sorted.length ? sorted : apts;
+  document.getElementById('compareList').innerHTML = list.map(a=>{
+    const s = calcScore(a);
+    return `<div class="cmp-card">
+      <div class="cmp-name">${a.name} ${s?`<span style="color:var(--accent);font-size:13px;">${s}pts</span>`:''}</div>
+      ${CATS.map(c=>`<div class="cmp-row">
+        <span class="cmp-l">${CAT_LABELS[c]}</span>
+        <span class="cmp-v">${a[c]?`<span class="stars-sm">${'★'.repeat(a[c])}</span><span style="color:var(--bg4)">${'★'.repeat(5-a[c])}</span>`:'-'}</span>
+      </div>`).join('')}
+      <div class="cmp-row"><span class="cmp-l">Price</span><span class="cmp-v">$${a.price}/mo</span></div>
+      <div class="cmp-row"><span class="cmp-l">Toured</span><span class="cmp-v" style="color:${a.toured?'var(--accent)':'var(--text3)'}">${a.toured?'Yes':'No'}</span></div>
+    </div>`;
+  }).join('') || '<div class="empty">Rate apartments to see comparison.</div>';
+}
+
+function renderChecklist() {
+  const done = checks.filter(Boolean).length;
+  document.getElementById('clProg').textContent = `${done} of ${CL_ITEMS.length} checked`;
+  document.getElementById('progressInner').style.width = Math.round(done/CL_ITEMS.length*100)+'%';
+  document.getElementById('checklistEl').innerHTML = CL_ITEMS.map((item,i)=>`
+    <div class="cl-item" onclick="toggleCheck(${i})">
+      <div class="cl-check${checks[i]?' done':''}"></div>
+      <div class="cl-text${checks[i]?' done':''}">${item}</div>
+    </div>`).join('');
+}
+
+function toggleCheck(i) {
+  checks[i]=!checks[i];
+  save();
+  renderChecklist();
+}
+
+function renderNotes() {
+  document.getElementById('globalNotes').value = localStorage.getItem('gnotes_v2')||'';
+  const withNotes = apts.filter(a=>a.notes);
+  document.getElementById('aptNotesEl').innerHTML = withNotes.length ? withNotes.map(a=>`
+    <div class="note-apt-card">
+      <div class="note-apt-name">${a.name}</div>
+      <div class="note-apt-text">${a.notes}</div>
+    </div>`).join('') : '<p style="color:var(--text3);font-size:13px;">Add notes via Rate on any apartment card.</p>';
+}
+
+// Sheet
+let currentStars = {amenities:0,walkability:0,value:0,vibe:0,management:0,safety:0};
+
+function openSheet(id) {
+  editId = id;
+  const a = id ? apts.find(x=>x.id===id) : {};
+  currentStars = {};
+  CATS.forEach(c=>currentStars[c]=(a&&a[c])||0);
+
+  document.getElementById('sheetTitle').textContent = id ? ('Edit — '+a.name) : 'Add apartment';
+  document.getElementById('sheetBody').innerHTML = buildForm(a||{});
+  document.getElementById('sheetFooter').innerHTML = id
+    ? `<button class="delete-btn" onclick="deleteApt(${id})">Delete</button><button class="cancel-btn" onclick="closeSheet()">Cancel</button><button class="save-btn" onclick="saveSheet()">Save</button>`
+    : `<button class="cancel-btn" onclick="closeSheet()">Cancel</button><button class="save-btn" onclick="saveSheet()">Save</button>`;
+
+  CATS.forEach(c=>paintStars(c, currentStars[c]));
+
+  document.getElementById('sheetOverlay').classList.add('open');
+  document.getElementById('sheet').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+
+function closeSheet() {
+  document.getElementById('sheetOverlay').classList.remove('open');
+  document.getElementById('sheet').classList.remove('open');
+  document.body.style.overflow='';
+}
+
+function buildForm(a) {
+  return `
+    <div class="field"><label>Apartment name</label><input id="sf-name" value="${a.name||''}" placeholder="e.g. Vireo" autocomplete="off"></div>
+    <div class="field-row">
+      <div class="field"><label>Monthly rent ($)</label><input id="sf-price" type="number" value="${a.price||1500}" inputmode="numeric"></div>
+      <div class="field"><label>Phone</label><input id="sf-phone" value="${a.phone||''}" type="tel" inputmode="tel"></div>
+    </div>
+    <div class="field"><label>Address</label><input id="sf-address" value="${a.address||''}" autocomplete="off"></div>
+    <div class="field"><label>Website URL</label><input id="sf-url" value="${a.url||''}" type="url" inputmode="url"></div>
+    <div class="field"><label>Quick note / highlight</label><input id="sf-highlight" value="${a.highlight||''}" placeholder="e.g. Greystar, rooftop pool..."></div>
+    <div class="field"><label>Tags (comma separated)</label><input id="sf-tags" value="${(a.tags||[]).join(', ')}" placeholder="Pool, Gym, Balcony"></div>
+
+    <div class="star-group" style="margin-top:16px;">
+      <div class="star-group-label">Ratings (tap to rate 1–5)</div>
+      <div class="star-ratings-grid">
+        ${CATS.map(c=>`<div class="star-item">
+          <div class="star-item-label">${CAT_LABELS[c]}</div>
+          <div class="stars-input" id="si-${c}">
+            ${[1,2,3,4,5].map(n=>`<button class="s" onclick="tapStar('${c}',${n})">★</button>`).join('')}
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <span class="toggle-label">I have toured this apartment</span>
+      <label class="toggle">
+        <input type="checkbox" id="sf-toured" ${a.toured?'checked':''}>
+        <div class="toggle-track"></div>
+        <div class="toggle-thumb"></div>
+      </label>
+    </div>
+
+    <div class="field" style="margin-top:14px;"><label>Tour notes</label><textarea id="sf-notes" placeholder="What stood out? Red flags? Things to follow up...">${a.notes||''}</textarea></div>
+  `;
+}
+
+function tapStar(cat, val) {
+  currentStars[cat] = val;
+  paintStars(cat, val);
+}
+
+function paintStars(cat, val) {
+  const el = document.getElementById('si-'+cat);
+  if(!el) return;
+  el.querySelectorAll('.s').forEach((s,i)=>{
+    s.style.color = i<val ? 'var(--amber)' : 'var(--bg4)';
+  });
+}
+
+function saveSheet() {
+  const name = document.getElementById('sf-name').value.trim();
+  if(!name){alert('Enter a name.');return;}
+  const apt = {
+    id: editId||Date.now(),
+    name,
+    price: parseInt(document.getElementById('sf-price').value)||1500,
+    phone: document.getElementById('sf-phone').value.trim(),
+    address: document.getElementById('sf-address').value.trim(),
+    url: document.getElementById('sf-url').value.trim(),
+    highlight: document.getElementById('sf-highlight').value.trim(),
+    tags: document.getElementById('sf-tags').value.split(',').map(t=>t.trim()).filter(Boolean),
+    toured: document.getElementById('sf-toured').checked,
+    notes: document.getElementById('sf-notes').value.trim(),
+    ...currentStars
+  };
+  if(editId) apts=apts.map(a=>a.id===editId?apt:a);
+  else apts.push(apt);
+  save();
+  closeSheet();
+  renderAll();
+}
+
+function deleteApt(id) {
+  if(confirm('Remove this apartment?')) {
+    apts=apts.filter(a=>a.id!==id);
+    save();
+    closeSheet();
+    renderAll();
+  }
+}
+
+function renderAll() {
+  renderStats();
+  renderList();
+  renderChecklist();
+}
+
+renderAll();
+</script>
+</body>
+</html>
